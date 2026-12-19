@@ -446,6 +446,104 @@ def test_get_floppy_watched_history():
             assert get.call_args.kwargs["params"]["limit"] == 1
 
 
+def test_media_tracker_date_ranges():
+    from media_stack import floppy, trakt
+
+    start_date = "2026-10-01"
+    end_date = "2026-10-15"
+    floppy_tools = (
+        (floppy.get_floppy_watched_movies, "start_date"),
+        (floppy.get_floppy_watched_tv_seasons, "start_date"),
+        (floppy.get_floppy_liked_movies, "completed_date_from"),
+        (floppy.get_floppy_liked_tv_seasons, "completed_date_from"),
+        (floppy.get_floppy_disliked_movies, "completed_date_from"),
+        (floppy.get_floppy_disliked_tv_seasons, "completed_date_from"),
+    )
+    with (
+        patch("media_stack.floppy.get_floppy_config", return_value=("http://floppy", "test")),
+        patch("media_stack.floppy.requests.get") as get,
+    ):
+        get.return_value.json.return_value = {
+            "results": [],
+            "pagination": {"total": 0},
+        }
+        for tool, start_key in floppy_tools:
+            assert tool(start_date=start_date, end_date=end_date) == "Empty list"
+            params = get.call_args.kwargs["params"]
+            end_key = "end_date" if start_key == "start_date" else "completed_date_to"
+            assert params[start_key] == start_date
+            assert params[end_key] == end_date
+        assert floppy.get_floppy_watched_movies(
+            days=0, start_date=start_date, end_date=end_date
+        ) == "Empty list"
+
+    assert floppy.get_floppy_watched_movies(start_date=start_date) == (
+        "Error: start_date and end_date must be provided together"
+    )
+    assert floppy.get_floppy_watched_movies(
+        start_date="2026-10-16", end_date="2026-10-15"
+    ) == "Error: start_date must be on or before end_date"
+
+    with (
+        patch.dict(os.environ, {"TRAKT_CLIENT_ID": "test-client"}),
+        patch("media_stack.trakt.requests.get") as get,
+    ):
+        get.return_value.raise_for_status.return_value = None
+        get.return_value.json.return_value = [
+            {
+                "rated_at": "2026-10-08T12:00:00Z",
+                "rating": 9,
+                "movie": {"title": "In range"},
+            },
+            {
+                "rated_at": "2026-10-16T00:00:00Z",
+                "rating": 8,
+                "movie": {"title": "Out of range"},
+            },
+        ]
+        result = trakt.get_trakt_public_liked_movies(
+            username="test-user",
+            start_date=start_date,
+            end_date=end_date,
+        )
+        assert "In range" in result
+        assert "Out of range" not in result
+        assert get.call_args.kwargs["params"]["limit"] == "1000"
+
+        get.return_value.json.return_value = []
+        assert trakt.get_trakt_public_watched_movies(
+            username="test-user",
+            days=0,
+            start_date=start_date,
+            end_date=end_date,
+        ) == "Empty list"
+        assert get.call_args.kwargs["params"]["start_at"] == "2026-10-01T00:00:00Z"
+        assert get.call_args.kwargs["params"]["end_at"] == "2026-10-15T23:59:59.999999Z"
+
+    async def check_tool_schemas():
+        mcp = server._create_mcp(use_auth=False)
+        server._register_tools(mcp)
+        async with Client(mcp) as client:
+            tools = await client.list_tools()
+            names = {
+                "get_watched_movies",
+                "get_watched_tv_seasons",
+                "get_liked_movies",
+                "get_liked_tv_seasons",
+                "get_disliked_movies",
+                "get_disliked_tv_seasons",
+            }
+            for name in names:
+                tool = next(tool for tool in tools if tool.name == name)
+                properties = tool.inputSchema.get("properties") or {}
+                assert properties["start_date"].get("default") is None
+                assert properties["end_date"].get("default") is None
+                assert "start_date" not in tool.inputSchema.get("required", [])
+                assert "end_date" not in tool.inputSchema.get("required", [])
+
+    asyncio.run(check_tool_schemas())
+
+
 def _floppy_episode(show_id="288673", title="Carrie", season=1, episode=8,
                     played_at="2026-10-29T18:58:00Z"):
     return {
@@ -1691,6 +1789,7 @@ if __name__ == "__main__":
         test_get_floppy_watched_tv_seasons_details_errors,
         test_get_floppy_watched_history,
         test_get_floppy_watched_history_errors,
+        test_media_tracker_date_ranges,
         test_get_floppy_watched_tv_seasons_tool_schema,
         test_parse_toolsets_handles_whitespace,
         test_parse_toolsets_invalid,

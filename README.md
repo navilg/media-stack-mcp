@@ -8,12 +8,14 @@ FastMCP server that exposes media tools backed by Trakt, TMDB, Radarr, and Sonar
 
 The following tools are always registered and automatically route to the configured media tracker via the `TRACKED_MEDIA_SOURCE` environment variable (defaults to `floppy`):
 
-- `get_watched_movies(days=30, limit=200, username=None)` - List watched movies
-- `get_watched_tv_seasons(days=30, limit=200, username=None)` - List watched TV seasons
-- `get_liked_movies(threshold_user_rating=7, days=30, limit=50, username=None)` - List liked movies
-- `get_liked_tv_seasons(threshold_user_rating=8, days=30, limit=50, username=None)` - List liked TV seasons
-- `get_disliked_movies(days=30, limit=50, username=None)` - List disliked movies
-- `get_disliked_tv_seasons(days=30, limit=50)` - List disliked TV seasons (Floppy only)
+- `get_watched_movies(days=30, limit=200, username=None, start_date=None, end_date=None)` - List watched movies
+- `get_watched_tv_seasons(days=30, limit=200, username=None, start_date=None, end_date=None)` - List watched TV seasons
+- `get_liked_movies(threshold_user_rating=7, days=30, limit=50, username=None, start_date=None, end_date=None)` - List liked movies
+- `get_liked_tv_seasons(threshold_user_rating=8, days=30, limit=50, username=None, start_date=None, end_date=None)` - List liked TV seasons
+- `get_disliked_movies(days=30, limit=50, username=None, start_date=None, end_date=None)` - List disliked movies
+- `get_disliked_tv_seasons(days=30, limit=50, start_date=None, end_date=None)` - List disliked TV seasons (Floppy only)
+
+The optional `start_date` and `end_date` parameters accept inclusive `YYYY-MM-DD` dates and must be provided together. When supplied, they take precedence over `days`.
 
 **Configuration:**
 ```bash

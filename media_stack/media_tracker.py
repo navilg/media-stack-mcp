@@ -28,13 +28,19 @@ def get_watched_movies(
     days: int = 30,
     limit: int = 200,
     username: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List watched movies as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List watched movies from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
-        return _floppy_watched_movies(days=days, limit=limit)
+        return _floppy_watched_movies(
+            days=days, limit=limit, start_date=start_date, end_date=end_date
+        )
     else:  # trakt
-        return _trakt_watched_movies(username=username, days=days)
+        return _trakt_watched_movies(
+            username=username, days=days, start_date=start_date, end_date=end_date
+        )
 
 
 @log_tool_call
@@ -42,13 +48,19 @@ def get_watched_tv_seasons(
     days: int = 30,
     limit: int = 200,
     username: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List watched TV seasons as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List watched TV seasons from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
-        return _floppy_watched_tv_seasons(days=days, limit=limit)
+        return _floppy_watched_tv_seasons(
+            days=days, limit=limit, start_date=start_date, end_date=end_date
+        )
     else:  # trakt
-        return _trakt_watched_tv_seasons(username=username, days=days)
+        return _trakt_watched_tv_seasons(
+            username=username, days=days, start_date=start_date, end_date=end_date
+        )
 
 
 @log_tool_call
@@ -57,20 +69,26 @@ def get_liked_movies(
     days: int = 30,
     limit: int = 50,
     username: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List liked movies as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List liked movies from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
         return _floppy_liked_movies(
             threshold_user_rating=threshold_user_rating,
             days=days,
             limit=limit,
+            start_date=start_date,
+            end_date=end_date,
         )
     else:  # trakt
         return _trakt_liked_movies(
             username=username,
             threshold_user_rating=threshold_user_rating,
             limit=limit,
+            start_date=start_date,
+            end_date=end_date,
         )
 
 
@@ -80,20 +98,26 @@ def get_liked_tv_seasons(
     days: int = 30,
     limit: int = 50,
     username: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List liked TV seasons as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List liked TV seasons from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
         return _floppy_liked_tv_seasons(
             threshold_user_rating=threshold_user_rating,
             days=days,
             limit=limit,
+            start_date=start_date,
+            end_date=end_date,
         )
     else:  # trakt
         return _trakt_liked_tv_seasons(
             username=username,
             threshold_user_rating=threshold_user_rating,
             limit=limit,
+            start_date=start_date,
+            end_date=end_date,
         )
 
 
@@ -102,24 +126,37 @@ def get_disliked_movies(
     days: int = 30,
     limit: int = 50,
     username: str | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List disliked movies as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List disliked movies from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
-        return _floppy_disliked_movies(days=days, limit=limit)
+        return _floppy_disliked_movies(
+            days=days, limit=limit, start_date=start_date, end_date=end_date
+        )
     else:  # trakt
-        return _trakt_disliked_movies(username=username, limit=limit)
+        return _trakt_disliked_movies(
+            username=username,
+            limit=limit,
+            start_date=start_date,
+            end_date=end_date,
+        )
 
 
 @log_tool_call
 def get_disliked_tv_seasons(
     days: int = 30,
     limit: int = 50,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
-    """List disliked TV seasons as TSV. Routes to configured media tracker (TRACKED_MEDIA_SOURCE env var). Errors as strings."""
+    """List disliked TV seasons from the configured tracker, optionally within an inclusive date range."""
     tracker = get_media_tracker()
     if tracker == "floppy":
-        return _floppy_disliked_tv_seasons(days=days, limit=limit)
+        return _floppy_disliked_tv_seasons(
+            days=days, limit=limit, start_date=start_date, end_date=end_date
+        )
     else:  # trakt
         return "Error: Disliked TV shows are not available for Trakt tracker"
 

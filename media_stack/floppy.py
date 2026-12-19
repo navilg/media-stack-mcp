@@ -4,20 +4,36 @@ from urllib.parse import quote
 import requests
 
 from media_stack.config import get_floppy_config
+from media_stack.filters import parse_date_range
 from media_stack.formatting import to_tsv
 from media_stack.logging_util import log_tool_call
 
 
 @log_tool_call
-def get_floppy_watched_movies(days: int = 30, limit: int = 200) -> str:
-    """List completed Floppy movie history from the last `days` as TSV (limit 1-200; errors as strings)."""
-    return _get_floppy_watched_history(days, limit, "movie", "movies")
+def get_floppy_watched_movies(
+    days: int = 30,
+    limit: int = 200,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> str:
+    """List completed Floppy movie history from `days` or an inclusive date range as TSV."""
+    return _get_floppy_watched_history(
+        days, limit, "movie", "movies", start_date, end_date
+    )
 
 
 @log_tool_call
-def get_floppy_watched_tv_seasons(days: int = 30, limit: int = 200) -> str:
-    """Group completed TV episodes from the last `days` by season as TSV, with watched/total counts and latest date; limit 1-200."""
-    if days <= 0:
+def get_floppy_watched_tv_seasons(
+    days: int = 30,
+    limit: int = 200,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> str:
+    """Group completed TV episodes by season, optionally within an inclusive date range."""
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
+    if date_range is None and days <= 0:
         return "Error: days must be greater than 0"
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
@@ -27,11 +43,17 @@ def get_floppy_watched_tv_seasons(days: int = 30, limit: int = 200) -> str:
         return config
     floppy_url, api_key = config
     now_utc = datetime.now(timezone.utc)
+    start = (
+        date_range[0].isoformat()
+        if date_range
+        else (now_utc - timedelta(days=days)).date().isoformat()
+    )
+    end = date_range[1].isoformat() if date_range else now_utc.date().isoformat()
     params = {
         "flat": "1",
         "media_type": "tv",
-        "start_date": (now_utc - timedelta(days=days)).date().isoformat(),
-        "end_date": now_utc.date().isoformat(),
+        "start_date": start,
+        "end_date": end,
         "limit": 200,
         "offset": 0,
     }
@@ -124,8 +146,18 @@ def get_floppy_watched_tv_seasons(days: int = 30, limit: int = 200) -> str:
     return to_tsv(rows)
 
 
-def _get_floppy_watched_history(days: int, limit: int, media_type: str, label: str) -> str:
-    if days <= 0:
+def _get_floppy_watched_history(
+    days: int,
+    limit: int,
+    media_type: str,
+    label: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> str:
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
+    if date_range is None and days <= 0:
         return "Error: days must be greater than 0"
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
@@ -136,11 +168,17 @@ def _get_floppy_watched_history(days: int, limit: int, media_type: str, label: s
     floppy_url, api_key = config
 
     now_utc = datetime.now(timezone.utc)
+    start = (
+        date_range[0].isoformat()
+        if date_range
+        else (now_utc - timedelta(days=days)).date().isoformat()
+    )
+    end = date_range[1].isoformat() if date_range else now_utc.date().isoformat()
     params = {
         "flat": "1",
         "media_type": media_type,
-        "start_date": (now_utc - timedelta(days=days)).date().isoformat(),
-        "end_date": now_utc.date().isoformat(),
+        "start_date": start,
+        "end_date": end,
         "limit": limit,
         "offset": 0,
     }
@@ -187,8 +225,13 @@ def get_floppy_liked_movies(
         threshold_user_rating: int = 7,
         days: int = 30,
         limit: int = 50,
+        start_date: str | None = None,
+        end_date: str | None = None,
 ) -> str:
     """List recent Floppy movies rated >= `threshold_user_rating` as TSV; errors as strings."""
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
 
@@ -199,8 +242,14 @@ def get_floppy_liked_movies(
 
     now_utc = datetime.now(timezone.utc)
     params = {
-        "completed_date_from": (now_utc - timedelta(days=days)).strftime("%Y-%m-%d"),
-        "completed_date_to": now_utc.strftime("%Y-%m-%d"),
+        "completed_date_from": (
+            date_range[0].isoformat()
+            if date_range
+            else (now_utc - timedelta(days=days)).strftime("%Y-%m-%d")
+        ),
+        "completed_date_to": (
+            date_range[1].isoformat() if date_range else now_utc.strftime("%Y-%m-%d")
+        ),
         "status": "3",
         "rating": "rated",
         "sort": "end_date",
@@ -257,8 +306,13 @@ def get_floppy_liked_tv_seasons(
         threshold_user_rating: int = 8,
         days: int = 30,
         limit: int = 50,
+        start_date: str | None = None,
+        end_date: str | None = None,
 ) -> str:
     """List recent Floppy TV seasons rated >= `threshold_user_rating` as TSV; errors as strings."""
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
 
@@ -269,8 +323,14 @@ def get_floppy_liked_tv_seasons(
 
     now_utc = datetime.now(timezone.utc)
     params = {
-        "completed_date_from": (now_utc - timedelta(days=days)).strftime("%Y-%m-%d"),
-        "completed_date_to": now_utc.strftime("%Y-%m-%d"),
+        "completed_date_from": (
+            date_range[0].isoformat()
+            if date_range
+            else (now_utc - timedelta(days=days)).strftime("%Y-%m-%d")
+        ),
+        "completed_date_to": (
+            date_range[1].isoformat() if date_range else now_utc.strftime("%Y-%m-%d")
+        ),
         "status": "3",
         "rating": "rated",
         "sort": "end_date",
@@ -327,8 +387,13 @@ def get_floppy_disliked_movies(
         threshold_user_rating: int = 6,
         days: int = 30,
         limit: int = 50,
+        start_date: str | None = None,
+        end_date: str | None = None,
 ) -> str:
     """List recent Floppy movies rated < `threshold_user_rating` as TSV; errors as strings."""
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
 
@@ -339,8 +404,14 @@ def get_floppy_disliked_movies(
 
     now_utc = datetime.now(timezone.utc)
     params = {
-        "completed_date_from": (now_utc - timedelta(days=days)).strftime("%Y-%m-%d"),
-        "completed_date_to": now_utc.strftime("%Y-%m-%d"),
+        "completed_date_from": (
+            date_range[0].isoformat()
+            if date_range
+            else (now_utc - timedelta(days=days)).strftime("%Y-%m-%d")
+        ),
+        "completed_date_to": (
+            date_range[1].isoformat() if date_range else now_utc.strftime("%Y-%m-%d")
+        ),
         "status": "3",
         "rating": "rated",
         "sort": "end_date",
@@ -397,8 +468,13 @@ def get_floppy_disliked_tv_seasons(
         threshold_user_rating: int = 7,
         days: int = 30,
         limit: int = 50,
+        start_date: str | None = None,
+        end_date: str | None = None,
 ) -> str:
     """List recent Floppy TV seasons rated < `threshold_user_rating` as TSV; errors as strings."""
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
     if limit <= 0 or limit > 1000:
         return "Error: limit must be between 1 and 1000"
 
@@ -409,8 +485,14 @@ def get_floppy_disliked_tv_seasons(
 
     now_utc = datetime.now(timezone.utc)
     params = {
-        "completed_date_from": (now_utc - timedelta(days=days)).strftime("%Y-%m-%d"),
-        "completed_date_to": now_utc.strftime("%Y-%m-%d"),
+        "completed_date_from": (
+            date_range[0].isoformat()
+            if date_range
+            else (now_utc - timedelta(days=days)).strftime("%Y-%m-%d")
+        ),
+        "completed_date_to": (
+            date_range[1].isoformat() if date_range else now_utc.strftime("%Y-%m-%d")
+        ),
         "status": "3",
         "rating": "rated",
         "sort": "end_date",

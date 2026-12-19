@@ -1,10 +1,11 @@
 import os
 from math import ceil
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 
 import requests
 
 from media_stack.constants import TRAKT_API_BASE
+from media_stack.filters import parse_date_range
 from media_stack.formatting import to_tsv
 from media_stack.logging_util import log_tool_call
 
@@ -23,6 +24,21 @@ def _get_trakt_headers() -> dict[str, str] | str:
         "trakt-api-version": "2",
         "trakt-api-key": trakt_client_id,
     }
+
+
+def _is_in_date_range(
+    timestamp: object,
+    date_range: tuple[date, date] | None,
+) -> bool:
+    if date_range is None:
+        return True
+    if not isinstance(timestamp, str):
+        return False
+    try:
+        activity_date = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).date()
+    except ValueError:
+        return False
+    return date_range[0] <= activity_date <= date_range[1]
 
 
 @log_tool_call
@@ -84,8 +100,13 @@ def check_trakt_profile_privacy(username: str | None = None) -> str:
 
 
 @log_tool_call
-def get_trakt_public_watched_movies(username: str | None = None, days: int = 30) -> str:
-    """List public-profile movies watched within `days` as TSV (`days` > 0; errors as strings)."""
+def get_trakt_public_watched_movies(
+    username: str | None = None,
+    days: int = 30,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> str:
+    """List public-profile movies watched within `days` or an inclusive date range as TSV."""
     username = _resolve_username(username)
     headers = _get_trakt_headers()
 
@@ -93,12 +114,19 @@ def get_trakt_public_watched_movies(username: str | None = None, days: int = 30)
         return headers
     if not username or not username.strip():
         return "Error: username must not be empty"
-    if days <= 0:
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
+    if date_range is None and days <= 0:
         return "Error: days must be greater than 0"
 
     now_utc = datetime.now(timezone.utc)
-    start_at = (now_utc - timedelta(days=days)).isoformat().replace("+00:00", "Z")
-    end_at = now_utc.isoformat().replace("+00:00", "Z")
+    if date_range:
+        start_at = f"{date_range[0].isoformat()}T00:00:00Z"
+        end_at = f"{date_range[1].isoformat()}T23:59:59.999999Z"
+    else:
+        start_at = (now_utc - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+        end_at = now_utc.isoformat().replace("+00:00", "Z")
 
     endpoint = f"{TRAKT_API_BASE}/users/{username}/history/movies"
     params = {
@@ -154,8 +182,13 @@ def get_trakt_public_watched_movies(username: str | None = None, days: int = 30)
 
 
 @log_tool_call
-def get_trakt_public_watched_shows(username: str | None = None, days: int = 30) -> str:
-    """List public-profile episodes watched within `days` as TSV (`days` > 0; errors as strings)."""
+def get_trakt_public_watched_shows(
+    username: str | None = None,
+    days: int = 30,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> str:
+    """List public-profile episodes watched within `days` or an inclusive date range as TSV."""
     username = _resolve_username(username)
     headers = _get_trakt_headers()
 
@@ -163,12 +196,19 @@ def get_trakt_public_watched_shows(username: str | None = None, days: int = 30) 
         return headers
     if not username or not username.strip():
         return "Error: username must not be empty"
-    if days <= 0:
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
+    if date_range is None and days <= 0:
         return "Error: days must be greater than 0"
 
     now_utc = datetime.now(timezone.utc)
-    start_at = (now_utc - timedelta(days=days)).isoformat().replace("+00:00", "Z")
-    end_at = now_utc.isoformat().replace("+00:00", "Z")
+    if date_range:
+        start_at = f"{date_range[0].isoformat()}T00:00:00Z"
+        end_at = f"{date_range[1].isoformat()}T23:59:59.999999Z"
+    else:
+        start_at = (now_utc - timedelta(days=days)).isoformat().replace("+00:00", "Z")
+        end_at = now_utc.isoformat().replace("+00:00", "Z")
 
     endpoint = f"{TRAKT_API_BASE}/users/{username}/history/shows"
     params = {
@@ -277,6 +317,8 @@ def get_trakt_public_liked_movies(
     username: str | None = None,
     threshold_user_rating: int = 7,
     limit: int = 50,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
     """List public-profile movies rated >= `threshold_user_rating` as TSV; errors as strings."""
     username = _resolve_username(username)
@@ -286,10 +328,13 @@ def get_trakt_public_liked_movies(
         return headers
     if not username or not username.strip():
         return "Error: username must not be empty"
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
 
     rating = ",".join(str(rating_value) for rating_value in range(threshold_user_rating, 11))
     endpoint = f"{TRAKT_API_BASE}/users/{username}/ratings/movies/{rating}"
-    params = {"limit": str(limit), "extended": "full"}
+    params = {"limit": str(1000 if date_range else limit), "extended": "full"}
 
     try:
         response = requests.get(endpoint, params=params, headers=headers, timeout=20)
@@ -300,6 +345,8 @@ def get_trakt_public_liked_movies(
     liked_items = response.json()
     liked_movies: list[dict] = []
     for item in liked_items:
+        if not _is_in_date_range(item.get("rated_at"), date_range):
+            continue
         movie = item.get("movie", {})
         liked_movies.append(
             {
@@ -315,7 +362,7 @@ def get_trakt_public_liked_movies(
             }
         )
 
-    return to_tsv(liked_movies)
+    return to_tsv(liked_movies[:limit])
 
 
 @log_tool_call
@@ -323,6 +370,8 @@ def get_trakt_public_liked_shows(
     username: str | None = None,
     threshold_user_rating: float = 7.5,
     limit: int = 50,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
     """List public-profile shows rated >= `threshold_user_rating` or fully watched,
     ordered by latest watch; TSV output (rating 1-10, limit > 0), errors as strings.
@@ -338,6 +387,9 @@ def get_trakt_public_liked_shows(
         return "Error: limit must be greater than 0"
     if threshold_user_rating < 1 or threshold_user_rating > 10:
         return "Error: threshold_user_rating must be between 1 and 10"
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
 
     min_rating = ceil(threshold_user_rating)
     ratings = ",".join(str(rating_value) for rating_value in range(min_rating, 11))
@@ -383,6 +435,8 @@ def get_trakt_public_liked_shows(
     watched_latest_map: dict[str, str | None] = {}
     fully_watched_map: dict[str, dict] = {}
     for item in watched_items:
+        if not _is_in_date_range(item.get("last_watched_at"), date_range):
+            continue
         show = item.get("show", {})
         key = _show_key(show)
         last_watched_at = item.get("last_watched_at")
@@ -405,6 +459,8 @@ def get_trakt_public_liked_shows(
     merged: dict[str, dict] = {}
 
     for item in rated_items:
+        if not _is_in_date_range(item.get("rated_at"), date_range):
+            continue
         show = item.get("show", {})
         key = _show_key(show)
         reason = "rated_7.5+"
@@ -464,6 +520,8 @@ def get_trakt_public_disliked_movies(
     username: str | None = None,
     threshold_user_rating: int = 6,
     limit: int = 50,
+    start_date: str | None = None,
+    end_date: str | None = None,
 ) -> str:
     """List public-profile movies rated < `threshold_user_rating` as TSV; errors as strings."""
     username = _resolve_username(username)
@@ -473,10 +531,13 @@ def get_trakt_public_disliked_movies(
         return headers
     if not username or not username.strip():
         return "Error: username must not be empty"
+    date_range = parse_date_range(start_date, end_date)
+    if isinstance(date_range, str):
+        return date_range
 
     rating = ",".join(str(rating_value) for rating_value in range(1, threshold_user_rating))
     endpoint = f"{TRAKT_API_BASE}/users/{username}/ratings/movies/{rating}"
-    params = {"limit": str(limit), "extended": "full"}
+    params = {"limit": str(1000 if date_range else limit), "extended": "full"}
 
     try:
         response = requests.get(endpoint, params=params, headers=headers, timeout=20)
@@ -487,6 +548,8 @@ def get_trakt_public_disliked_movies(
     disliked_items = response.json()
     disliked_movies: list[dict] = []
     for item in disliked_items:
+        if not _is_in_date_range(item.get("rated_at"), date_range):
+            continue
         movie = item.get("movie", {})
         disliked_movies.append(
             {
@@ -502,7 +565,7 @@ def get_trakt_public_disliked_movies(
             }
         )
 
-    return to_tsv(disliked_movies)
+    return to_tsv(disliked_movies[:limit])
 
 
 @log_tool_call
