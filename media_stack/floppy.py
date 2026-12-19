@@ -19,8 +19,8 @@ def get_floppy_watched_tv_seasons(days: int = 30, limit: int = 200) -> str:
     """Group completed TV episodes from the last `days` by season as TSV, with watched/total counts and latest date; limit 1-200."""
     if days <= 0:
         return "Error: days must be greater than 0"
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):
@@ -127,8 +127,8 @@ def get_floppy_watched_tv_seasons(days: int = 30, limit: int = 200) -> str:
 def _get_floppy_watched_history(days: int, limit: int, media_type: str, label: str) -> str:
     if days <= 0:
         return "Error: days must be greater than 0"
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):
@@ -189,8 +189,8 @@ def get_floppy_liked_movies(
         limit: int = 50,
 ) -> str:
     """List recent Floppy movies rated >= `threshold_user_rating` as TSV; errors as strings."""
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):
@@ -259,8 +259,8 @@ def get_floppy_liked_tv_seasons(
         limit: int = 50,
 ) -> str:
     """List recent Floppy TV seasons rated >= `threshold_user_rating` as TSV; errors as strings."""
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):
@@ -329,8 +329,8 @@ def get_floppy_disliked_movies(
         limit: int = 50,
 ) -> str:
     """List recent Floppy movies rated < `threshold_user_rating` as TSV; errors as strings."""
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):
@@ -399,8 +399,8 @@ def get_floppy_disliked_tv_seasons(
         limit: int = 50,
 ) -> str:
     """List recent Floppy TV seasons rated < `threshold_user_rating` as TSV; errors as strings."""
-    if limit <= 0 or limit > 200:
-        return "Error: limit must be between 1 and 200"
+    if limit <= 0 or limit > 1000:
+        return "Error: limit must be between 1 and 1000"
 
     config = get_floppy_config()
     if isinstance(config, str):

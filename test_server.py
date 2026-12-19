@@ -344,8 +344,8 @@ def test_get_floppy_latest_high_rated_movies_validation_errors():
 
 
 def test_get_floppy_popular_movies_validation_errors():
-    assert server.get_floppy_popular_movies(limit=0) == "Error: limit must be between 1 and 200"
-    assert server.get_floppy_popular_movies(limit=201) == "Error: limit must be between 1 and 200"
+    assert server.get_floppy_popular_movies(limit=0) == "Error: limit must be between 1 and 1000"
+    assert server.get_floppy_popular_movies(limit=1001) == "Error: limit must be between 1 and 1000"
 
     previous = _set_env({"FLOPPY_URL": None, "FLOPPY_API_KEY": None})
     try:
@@ -359,8 +359,8 @@ def test_get_floppy_popular_movies_validation_errors():
 def test_get_floppy_watched_movies_validation_errors():
     assert server.get_floppy_watched_movies(days=0) == "Error: days must be greater than 0"
     assert server.get_floppy_watched_movies(days=-1) == "Error: days must be greater than 0"
-    assert server.get_floppy_watched_movies(limit=0) == "Error: limit must be between 1 and 200"
-    assert server.get_floppy_watched_movies(limit=201) == "Error: limit must be between 1 and 200"
+    assert server.get_floppy_watched_movies(limit=0) == "Error: limit must be between 1 and 1000"
+    assert server.get_floppy_watched_movies(limit=1001) == "Error: limit must be between 1 and 1000"
 
     previous = _set_env({"FLOPPY_URL": None, "FLOPPY_API_KEY": None})
     try:
@@ -376,7 +376,7 @@ def test_get_floppy_watched_tv_seasons_validation_errors():
         for days in (0, -1):
             assert server.get_floppy_watched_tv_seasons(days=days) == "Error: days must be greater than 0"
         for limit in (0, -1, 201):
-            assert server.get_floppy_watched_tv_seasons(limit=limit) == "Error: limit must be between 1 and 200"
+            assert server.get_floppy_watched_tv_seasons(limit=limit) == "Error: limit must be between 1 and 1000"
         with patch.dict(os.environ, {"FLOPPY_URL": "", "FLOPPY_API_KEY": ""}):
             assert server.get_floppy_watched_tv_seasons() == "Error: FLOPPY_URL is not set"
             os.environ["FLOPPY_URL"] = "http://localhost:8000"
