@@ -35,6 +35,7 @@ from media_stack.trakt import (
     check_trakt_profile_privacy,
 )
 from media_stack.media_tracker import (
+    get_tracked_media_source,
     get_watched_movies,
     get_watched_tv_seasons,
     get_liked_movies,
@@ -43,6 +44,7 @@ from media_stack.media_tracker import (
     get_disliked_tv_seasons,
 )
 from media_stack.media_discovery import (
+    get_media_discovery_source,
     get_trending_movies,
     get_trending_shows,
     get_popular_movies,
@@ -81,6 +83,7 @@ def _register_tools(mcp: FastMCP) -> None:
 
     # Always register media tracker tools
     media_tracker_tools = [
+        get_tracked_media_source,
         get_watched_movies,
         get_watched_tv_seasons,
         get_liked_movies,
@@ -93,6 +96,7 @@ def _register_tools(mcp: FastMCP) -> None:
 
     # Always register media discovery tools
     media_discovery_tools = [
+        get_media_discovery_source,
         get_trending_movies,
         get_trending_shows,
         get_popular_movies,

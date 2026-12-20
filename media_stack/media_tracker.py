@@ -1,6 +1,7 @@
 """Media tracker router tools that route to either Floppy or Trakt based on configuration."""
 
 from media_stack.config import get_media_tracker
+from media_stack.formatting import to_tsv
 from media_stack.logging_util import log_tool_call
 
 # Import floppy tools needed for routing
@@ -21,6 +22,15 @@ from media_stack.trakt import (
     get_trakt_public_liked_shows as _trakt_liked_tv_seasons,
     get_trakt_public_disliked_movies as _trakt_disliked_movies,
 )
+
+
+@log_tool_call
+def get_tracked_media_source() -> str:
+    """Return the configured source for watched, liked, and disliked media as TSV."""
+    try:
+        return to_tsv([{"source": get_media_tracker()}])
+    except ValueError as exc:
+        return f"Error: {exc}"
 
 
 @log_tool_call

@@ -1,6 +1,7 @@
 """Discovery and search router tools that route to either TMDB or Trakt based on configuration."""
 
 from media_stack.config import get_discovery_source
+from media_stack.formatting import to_tsv
 from media_stack.logging_util import log_tool_call
 
 # Import TMDB tools needed for routing
@@ -30,6 +31,15 @@ from media_stack.trakt import (
     get_trakt_movie_details as _trakt_movie_details,
     get_trakt_tv_show_details as _trakt_tv_show_details,
 )
+
+
+@log_tool_call
+def get_media_discovery_source() -> str:
+    """Return the configured source for media discovery and search as TSV."""
+    try:
+        return to_tsv([{"source": get_discovery_source()}])
+    except ValueError as exc:
+        return f"Error: {exc}"
 
 
 @log_tool_call

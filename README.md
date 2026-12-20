@@ -8,6 +8,7 @@ FastMCP server that exposes media tools backed by Trakt, TMDB, Radarr, and Sonar
 
 The following tools are always registered and automatically route to the configured media tracker via the `TRACKED_MEDIA_SOURCE` environment variable (defaults to `floppy`):
 
+- `get_tracked_media_source()` - Return the tracker source as TSV (`source`: `floppy` or `trakt`)
 - `get_watched_movies(days=30, limit=200, username=None, start_date=None, end_date=None)` - List watched movies
 - `get_watched_tv_seasons(days=30, limit=200, username=None, start_date=None, end_date=None)` - List watched TV seasons
 - `get_liked_movies(threshold_user_rating=7, days=30, limit=50, username=None, start_date=None, end_date=None)` - List liked movies
@@ -30,6 +31,7 @@ export TRACKED_MEDIA_SOURCE=floppy
 
 The following tools are always registered and automatically route to the configured discovery source via the `MEDIA_DISCOVERY_SOURCE` environment variable (defaults to `tmdb`):
 
+- `get_media_discovery_source()` - Return the discovery source as TSV (`source`: `tmdb` or `trakt`)
 - `get_trending_movies(limit=50)` - List trending movies
 - `get_trending_shows(limit=50)` - List trending TV shows
 - `get_popular_movies(limit=50)` - List popular movies
@@ -220,7 +222,7 @@ The server automatically loads environment variables from a `.env` file in the p
 2. Edit `.env` and add your configuration:
    ```
    TRACKED_MEDIA_SOURCE=floppy
-   MEDIA_DISCOVERY_SOURCE=floppy
+   MEDIA_DISCOVERY_SOURCE=tmdb
    TRAKT_CLIENT_ID=your_trakt_client_id
    TRAKT_USERNAME=your_trakt_username
    TMDB_API_KEY=your_tmdb_api_token
@@ -245,7 +247,7 @@ The server automatically loads environment variables from a `.env` file in the p
 
 Set the following as needed (via `.env` file or system environment):
 - `TRACKED_MEDIA_SOURCE` (media tracker for watched/liked/disliked tools: `floppy` or `trakt`, defaults to `floppy`)
-- `MEDIA_DISCOVERY_SOURCE` (discovery source for trending/search/popular/high-rated tools: `floppy` or `trakt`, defaults to `floppy`)
+- `MEDIA_DISCOVERY_SOURCE` (discovery source for trending/search/popular/high-rated tools: `tmdb` or `trakt`, defaults to `tmdb`)
 
 - `TRAKT_CLIENT_ID` (required for Trakt tools)
 - `TRAKT_USERNAME` (optional default username if `username` tool argument is omitted)
@@ -273,7 +275,7 @@ Run container (port 8000):
 ```bash
 docker run --rm -p 8000:8000 \
   -e TRACKED_MEDIA_SOURCE=floppy \
-  -e MEDIA_DISCOVERY_SOURCE=floppy \
+  -e MEDIA_DISCOVERY_SOURCE=tmdb \
   -e TRAKT_CLIENT_ID=your_trakt_client_id \
   -e TRAKT_USERNAME=your_trakt_username \
   -e TMDB_API_KEY=your_tmdb_api_token \
@@ -287,12 +289,13 @@ docker run --rm -p 8000:8000 \
 Set the `TRACKED_MEDIA_SOURCE` and `MEDIA_DISCOVERY_SOURCE` environment variables:
 
 ```bash
-# Use Floppy for both tracked media and discovery (default)
+# Use Floppy for tracking and TMDB for discovery (default)
 docker run --rm -p 8000:8000 \
   -e TRACKED_MEDIA_SOURCE=floppy \
-  -e MEDIA_DISCOVERY_SOURCE=floppy \
+  -e MEDIA_DISCOVERY_SOURCE=tmdb \
   -e FLOPPY_URL=your_floppy_url \
   -e FLOPPY_API_KEY=your_floppy_api_key \
+  -e TMDB_API_KEY=your_tmdb_api_token \
   --name mcp-media-stack \
   mcp-media-stack:latest
 

@@ -80,6 +80,33 @@ def _restore_env(previous: dict[str, str | None]) -> None:
 # ---------------------------------------------------------------------------
 
 
+def test_media_source_tools():
+    async def check_tools():
+        mcp = server._create_mcp(use_auth=False)
+        server._register_tools(mcp)
+        async with Client(mcp) as client:
+            tools = {tool.name: tool for tool in await client.list_tools()}
+            for name in ("get_tracked_media_source", "get_media_discovery_source"):
+                assert name in tools
+                assert not tools[name].inputSchema.get("properties")
+
+            async def check_sources(tracker, discovery):
+                assert (await client.call_tool("get_tracked_media_source", {})).data == tracker
+                assert (await client.call_tool("get_media_discovery_source", {})).data == discovery
+
+            await check_sources("source\nfloppy", "source\ntmdb")
+            with patch.dict(os.environ, {"TRACKED_MEDIA_SOURCE": "TRAKT", "MEDIA_DISCOVERY_SOURCE": "TRAKT"}):
+                await check_sources("source\ntrakt", "source\ntrakt")
+            with patch.dict(os.environ, {"TRACKED_MEDIA_SOURCE": "bad", "MEDIA_DISCOVERY_SOURCE": "bad"}):
+                await check_sources(
+                    "Error: Invalid TRACKED_MEDIA_SOURCE: bad. Must be 'floppy' or 'trakt'.",
+                    "Error: Invalid MEDIA_DISCOVERY_SOURCE: bad. Must be 'tmdb' or 'trakt'.",
+                )
+
+    with patch.dict(os.environ, {}, clear=True):
+        asyncio.run(check_tools())
+
+
 def test_valid_toolsets():
     """Valid toolset names pass validation."""
     assert server._parse_toolsets("") == ""
@@ -1874,6 +1901,7 @@ def test_delete_sonarr_show_validation_errors():
 if __name__ == "__main__":
     load_dotenv("test.env")
     tests = [
+        test_media_source_tools,
         test_valid_toolsets,
         test_get_floppy_latest_high_rated_movies_validation_errors,
         test_get_floppy_popular_movies_validation_errors,
