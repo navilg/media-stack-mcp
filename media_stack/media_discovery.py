@@ -27,6 +27,8 @@ from media_stack.trakt import (
     get_trakt_latest_high_rated_shows as _trakt_high_rated_shows,
     search_trakt_movie_by_title as _trakt_search_movie,
     search_trakt_show_by_title as _trakt_search_tv_show,
+    get_trakt_movie_details as _trakt_movie_details,
+    get_trakt_tv_show_details as _trakt_tv_show_details,
 )
 
 
@@ -130,21 +132,21 @@ def search_tv_show_by_title(
 def get_movie_details(
     media_id: str,
 ) -> str:
-    """Get movie details as TSV. Routes to configured discovery source (MEDIA_DISCOVERY_SOURCE env var). Errors as strings."""
+    """Get movie details as TSV by TMDB ID or Trakt ID/slug, according to MEDIA_DISCOVERY_SOURCE. Errors as strings."""
     source = get_discovery_source()
     if source == "tmdb":
         return _tmdb_movie_details(tmdb_id=media_id)
-    else:  # trakt - not supported
-        return "Error: Trakt does not support get_movie_details. Use TMDB as MEDIA_DISCOVERY_SOURCE instead."
+    else:  # trakt
+        return _trakt_movie_details(media_id=media_id)
 
 
 @log_tool_call
 def get_tv_show_details(
     media_id: str,
 ) -> str:
-    """Get TV show details as TSV. Routes to configured discovery source (MEDIA_DISCOVERY_SOURCE env var). Errors as strings."""
+    """Get TV show details as TSV by TMDB ID or Trakt ID/slug, according to MEDIA_DISCOVERY_SOURCE. Errors as strings."""
     source = get_discovery_source()
     if source == "tmdb":
         return _tmdb_tv_show_details(tmdb_id=media_id)
-    else:  # trakt - not supported
-        return "Error: Trakt does not support get_tv_show_details. Use TMDB as MEDIA_DISCOVERY_SOURCE instead."
+    else:  # trakt
+        return _trakt_tv_show_details(media_id=media_id)

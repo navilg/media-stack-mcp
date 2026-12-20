@@ -865,6 +865,102 @@ def test_search_trakt_show_by_title():
     assert len(records) > 0
     print(f"Retrieved {len(records)} shows matching 'Dark' from Trakt")
     print("Sample show:", records[0])
+
+
+def test_trakt_media_details():
+    movie = {
+        "title": "Example", "year": 2024, "released": "2024-01-02", "runtime": 120,
+        "rating": 7.456, "votes": 42, "genres": ["drama", "comedy"],
+        "overview": "A movie", "ids": {"trakt": 12, "tmdb": 34, "imdb": "tt123"},
+    }
+    show = {
+        "title": "Example Show", "year": 2023, "first_aired": "2023-01-01T00:00:00.000Z",
+        "runtime": 45, "rating": 8.123, "votes": 99, "aired_episodes": 10,
+        "genres": ["drama"], "network": "Example Network", "status": "returning series",
+        "overview": "A show", "ids": {"trakt": 56, "tmdb": 78, "tvdb": 90},
+    }
+    with (
+        patch.dict(os.environ, {"MEDIA_DISCOVERY_SOURCE": "trakt", "TRAKT_CLIENT_ID": "test"}),
+        patch("media_stack.trakt.requests.get") as get,
+    ):
+        get.return_value.json.return_value = movie
+        result = _parse_tsv(server.get_movie_details(" 12 "))
+        assert result == [{
+            "title": "Example", "year": "2024", "release_date": "2024-01-02",
+            "runtime": "120", "average_rating": "7.46", "vote_count": "42",
+            "genre": "drama,comedy", "certification": "", "language": "",
+            "overview": "A movie", "trakt_id": "12", "tmdb_id": "34", "imdb_id": "tt123",
+        }]
+        get.assert_called_once_with(
+            "https://api.trakt.tv/movies/12", params={"extended": "full"},
+            headers={"Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": "test"},
+            timeout=20,
+        )
+        get.reset_mock()
+        get.return_value.json.return_value = show
+        result = _parse_tsv(server.get_tv_show_details("56"))
+        assert result == [{
+            "title": "Example Show", "year": "2023",
+            "first_aired": "2023-01-01T00:00:00.000Z", "runtime": "45",
+            "average_rating": "8.12", "vote_count": "99", "aired_episodes": "10",
+            "genre": "drama", "certification": "", "language": "",
+            "network": "Example Network", "status": "returning series",
+            "overview": "A show", "trakt_id": "56", "tmdb_id": "78", "imdb_id": "",
+            "tvdb_id": "90",
+        }]
+        get.assert_called_once_with(
+            "https://api.trakt.tv/shows/56", params={"extended": "full"},
+            headers={"Content-Type": "application/json", "trakt-api-version": "2", "trakt-api-key": "test"},
+            timeout=20,
+        )
+
+
+def test_trakt_media_details_errors():
+    with (
+        patch.dict(os.environ, {"MEDIA_DISCOVERY_SOURCE": "trakt", "TRAKT_CLIENT_ID": "test"}),
+        patch("media_stack.trakt.requests.get") as get,
+    ):
+        for tool in (server.get_movie_details, server.get_tv_show_details):
+            assert tool("  ") == "Error: media_id must not be empty"
+            assert tool("..") == "Error: invalid media_id"
+            get.assert_not_called()
+            get.side_effect = RequestException("network error")
+            assert tool("12").startswith("Error: Failed to fetch")
+            get.side_effect = None
+            get.return_value.json.side_effect = ValueError("invalid JSON")
+            assert tool("12").startswith("Error: Failed to fetch")
+            get.return_value.json.side_effect = None
+            get.return_value.json.return_value = []
+            assert tool("12").startswith("Error:")
+            get.reset_mock()
+
+    with patch.dict(os.environ, {"MEDIA_DISCOVERY_SOURCE": "trakt"}, clear=True):
+        assert server.get_movie_details("12") == "Error: TRAKT_CLIENT_ID is not set"
+
+
+def test_trakt_media_details_slug_and_missing_fields():
+    with (
+        patch.dict(os.environ, {"MEDIA_DISCOVERY_SOURCE": "trakt", "TRAKT_CLIENT_ID": "test"}),
+        patch("media_stack.trakt.requests.get") as get,
+    ):
+        get.return_value.json.return_value = {"title": "Example", "rating": None, "ids": None}
+        record = _parse_tsv(server.get_movie_details("example-2024"))[0]
+        assert record["title"] == "Example"
+        assert record["average_rating"] == ""
+        assert record["trakt_id"] == ""
+        assert get.call_args.args[0] == "https://api.trakt.tv/movies/example-2024"
+
+
+def test_tmdb_media_details_routing():
+    with (
+        patch.dict(os.environ, {"MEDIA_DISCOVERY_SOURCE": "tmdb"}),
+        patch("media_stack.media_discovery._tmdb_movie_details", return_value="movie") as movie,
+        patch("media_stack.media_discovery._tmdb_tv_show_details", return_value="show") as show,
+    ):
+        assert server.get_movie_details("123") == "movie"
+        assert server.get_tv_show_details("456") == "show"
+        movie.assert_called_once_with(tmdb_id="123")
+        show.assert_called_once_with(tmdb_id="456")
     
 def test_get_radarr_history():
     response = {"totalRecords": 2, "records": [{
@@ -1813,6 +1909,10 @@ if __name__ == "__main__":
         test_get_trakt_popular_shows,
         test_search_trakt_movie_by_title,
         test_search_trakt_show_by_title,
+        test_trakt_media_details,
+        test_trakt_media_details_errors,
+        test_trakt_media_details_slug_and_missing_fields,
+        test_tmdb_media_details_routing,
         test_get_radarr_movies,
         test_get_radarr_history,
         test_get_radarr_history_pagination,

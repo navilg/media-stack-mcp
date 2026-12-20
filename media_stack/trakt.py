@@ -1,6 +1,7 @@
 import os
 from math import ceil
 from datetime import date, datetime, timedelta, timezone
+from urllib.parse import quote
 
 import requests
 
@@ -946,3 +947,79 @@ def search_trakt_show_by_title(title: str, year: int | None = None, limit: int =
         )
 
     return to_tsv(matched_shows)
+
+
+def _get_trakt_details(media_id: str, media_type: str) -> dict | str:
+    headers = _get_trakt_headers()
+    if isinstance(headers, str):
+        return headers
+    if not media_id or not media_id.strip():
+        return "Error: media_id must not be empty"
+    if media_id.strip() in (".", ".."):
+        return "Error: invalid media_id"
+
+    endpoint = f"{TRAKT_API_BASE}/{media_type}/{quote(media_id.strip(), safe='')}"
+    try:
+        response = requests.get(endpoint, params={"extended": "full"}, headers=headers, timeout=20)
+        response.raise_for_status()
+        data = response.json()
+    except (requests.RequestException, ValueError) as exc:
+        return f"Error: Failed to fetch {media_type} details from Trakt: {exc}"
+
+    if not isinstance(data, dict):
+        return f"Error: Invalid {media_type} details response from Trakt"
+    return data
+
+
+@log_tool_call
+def get_trakt_movie_details(media_id: str) -> str:
+    """Get Trakt movie details by Trakt ID or slug as TSV; errors as strings."""
+    movie = _get_trakt_details(media_id, "movies")
+    if isinstance(movie, str):
+        return movie
+    ids = movie.get("ids") or {}
+    rating = movie.get("rating")
+    return to_tsv([{
+        "title": movie.get("title"),
+        "year": movie.get("year"),
+        "release_date": movie.get("released"),
+        "runtime": movie.get("runtime"),
+        "average_rating": round(rating, 2) if isinstance(rating, (int, float)) else None,
+        "vote_count": movie.get("votes"),
+        "genre": movie.get("genres", []),
+        "certification": movie.get("certification"),
+        "language": movie.get("language"),
+        "overview": movie.get("overview"),
+        "trakt_id": ids.get("trakt"),
+        "tmdb_id": ids.get("tmdb"),
+        "imdb_id": ids.get("imdb"),
+    }])
+
+
+@log_tool_call
+def get_trakt_tv_show_details(media_id: str) -> str:
+    """Get Trakt TV show details by Trakt ID or slug as TSV; errors as strings."""
+    show = _get_trakt_details(media_id, "shows")
+    if isinstance(show, str):
+        return show
+    ids = show.get("ids") or {}
+    rating = show.get("rating")
+    return to_tsv([{
+        "title": show.get("title"),
+        "year": show.get("year"),
+        "first_aired": show.get("first_aired"),
+        "runtime": show.get("runtime"),
+        "average_rating": round(rating, 2) if isinstance(rating, (int, float)) else None,
+        "vote_count": show.get("votes"),
+        "aired_episodes": show.get("aired_episodes"),
+        "genre": show.get("genres", []),
+        "certification": show.get("certification"),
+        "language": show.get("language"),
+        "network": show.get("network"),
+        "status": show.get("status"),
+        "overview": show.get("overview"),
+        "trakt_id": ids.get("trakt"),
+        "tmdb_id": ids.get("tmdb"),
+        "imdb_id": ids.get("imdb"),
+        "tvdb_id": ids.get("tvdb"),
+    }])

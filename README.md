@@ -38,10 +38,18 @@ The following tools are always registered and automatically route to the configu
 - `get_high_rated_shows(days=30, threshold_rating=7, limit=50)` - List high-rated TV shows
 - `search_movie_by_title(title, year=None, limit=5)` - Search movies by title
 - `search_tv_show_by_title(title, year=None, limit=5)` - Search TV shows by title
-- `get_movie_details(media_id)` - Get movie details (TMDB only)
-- `get_tv_show_details(media_id)` - Get TV show details (TMDB only)
+- `get_movie_details(media_id)` - Get movie details
+- `get_tv_show_details(media_id)` - Get TV show details
 
-**Note:** Detail lookup functions (`get_movie_details`, `get_tv_show_details`) are only available with TMDB. When using Trakt as the discovery source, these functions will return an error message directing you to use TMDB instead.
+For detail lookups, `media_id` is a TMDB ID when using TMDB, or a Trakt ID
+or slug when using Trakt. Trakt search results include `trakt_id`. Trakt
+detail output differs from TMDB and uses Trakt ratings and genre names.
+Trakt movie details return `title`, `year`, `release_date`, `runtime`,
+`average_rating`, `vote_count`, `genre`, `certification`, `language`,
+`overview`, `trakt_id`, `tmdb_id`, and `imdb_id`. Trakt show details return
+`title`, `year`, `first_aired`, `runtime`, `average_rating`, `vote_count`,
+`aired_episodes`, `genre`, `certification`, `language`, `network`, `status`,
+`overview`, `trakt_id`, `tmdb_id`, `imdb_id`, and `tvdb_id`. Runtime is in minutes.
 
 **Configuration:**
 ```bash
